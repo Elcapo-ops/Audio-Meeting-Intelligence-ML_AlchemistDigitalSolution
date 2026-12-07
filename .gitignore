@@ -1,3 +1,8 @@
+# --- Private submission bundle (env files with secrets) ------------------
+# Created for handing the two environment files to the reviewer out of band.
+# Never commit it; the repository must not contain credentials.
+_private_submission/
+
 # --- Secrets / local configuration ----------------------------------------
 .env
 .env.*

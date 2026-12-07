@@ -20,6 +20,221 @@ verified on a real recording:
 | Inference metrics | `metrics.transcription.word_count`, `metrics.counts.speaker_count`, `metrics.stage_timings_s` stored in Supabase |
 | Browser walkthrough | dashboard, meetings list, detail, analytics, settings, upload |
 
+The table above describes the full configuration (Redis plus the RQ worker). The
+supervisor runbook below uses the private environment files, which run the same
+pipeline inline in the API process; the stages, artifacts and results are
+identical.
+
+## Contents
+
+- **Supervisor:** [Runbook](#supervisor-runbook) · [Check the task](#5-check-the-task-in-the-dashboard) · [Troubleshooting](#troubleshooting)
+- **Understand:** [How a recording flows](#how-a-recording-flows) · [System specification](#system-specification) · [API](#api)
+- **Reference:** [Requirements](#requirements) · [Repository layout and model weights](#repository-layout-and-model-weights) · [Configuration reference](#configuration-reference) · [Speaker attribution (diarization)](#speaker-attribution-diarization)
+- **Review:** [Task 3 specification coverage](#task-3-specification-coverage) · [Deployment status](#deployment-status) · [Known limitations](#known-limitations)
+- **Develop:** [Manual setup](#manual-setup-development) · [Manual run](#manual-run-four-processes) · [Verify the installation](#verify-the-installation)
+
+## Supervisor runbook
+
+Everything needed to check the project is in this file. Allow 45–60 minutes for
+the first run (most of it downloads); later runs take 2–5 minutes.
+
+### 0. What you need
+
+| Requirement | How to get it |
+| --- | --- |
+| Windows 10/11 with PowerShell 5.1 | built in — use the commands below, not `cmd` |
+| Python 3.14 | `winget install Python.Python.3.14` |
+| Node.js 20+ (includes npm) | `winget install OpenJS.NodeJS.LTS` |
+| FFmpeg on `PATH` | `winget install Gyan.FFmpeg` |
+| Free disk space, ~8 GB | dependencies plus model caches |
+| Internet on the first run | model downloads |
+| The two private files | sent separately by the author (step 2) |
+
+No GPU, Redis, Supabase account, Hugging Face account or cloud account is
+required. The launcher and the private environment files cover all of it.
+
+### 1. Clone the repository
+
+```bash
+git clone <repository-url>
+cd Smart_Audio_Meeting_Intelligence
+```
+
+### 2. Put the two private files in place
+
+The author sends two files privately (they contain credentials and are never
+committed). Save them anywhere, then copy them over the repository files:
+
+| Sent file | Replace this file |
+| --- | --- |
+| `backend.env` | `backend\.env` |
+| `frontend.env.local` | `frontend\.env.local` |
+
+```powershell
+Copy-Item <path-to-sent-files>\backend.env        backend\.env
+Copy-Item <path-to-sent-files>\frontend.env.local frontend\.env.local
+```
+
+Do this **before** step 3. `backend.env` is already configured with
+`SAMCI_QUEUE_BACKEND=inline` (no Redis or worker), `SAMCI_HOST=127.0.0.1`,
+`SAMCI_PORT=8010`, the Supabase settings and the Hugging Face token. The
+frontend file only sets `NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8010`.
+
+The author keeps these files in `_private_submission/` (gitignored). If they are
+missing, the launcher still starts the system with fallbacks — local JSON
+storage instead of Supabase, diarization off and the bundled TF-IDF intent
+model — so the pipeline, dashboard and exports remain reviewable.
+
+### 3. Run the launcher (one command)
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\start-demo.ps1
+```
+
+or double-click **`start-demo.cmd`**.
+
+It performs these steps in order:
+
+1. checks Python 3.14, Node 20+, npm and FFmpeg;
+2. creates `backend\.venv` and installs `requirements-dev.txt` and
+   `requirements-ml.txt` (first run only);
+3. keeps an existing `backend\.env`, otherwise writes a demo-safe one;
+4. installs `frontend\node_modules` and keeps or writes `frontend\.env.local`;
+5. starts the API on `127.0.0.1:8010` (and the worker only when
+   `SAMCI_QUEUE_BACKEND=redis`);
+6. uploads `frontend\public\samples\strategy-sync.wav` through the real pipeline
+   and waits for it to complete, which warms every model;
+7. runs `npm run build` and starts the dashboard on `127.0.0.1:3000`;
+8. prints `==> Ready` and opens the browser.
+
+The first run downloads about 2 GB (Whisper `base` ≈140 MB, sentiment RoBERTa
+≈800 MB, DistilBART ≈1.2 GB) and takes 15–30 minutes. Later runs take minutes.
+`-SkipWarm` skips step 6 and those downloads.
+
+Expected console milestones:
+
+```
+==> Checking prerequisites
+  [ok] Python 3.14.x
+  [ok] Node v...
+  [ok] npm ...
+  [ok] FFmpeg present ...
+==> Configuring backend\.env
+  [ok] backend\.env already exists; leaving it untouched
+==> Starting the API on http://127.0.0.1:8010
+  [ok] API healthy (pid ...)
+  [i]  inline queue: no worker or Redis needed
+==> Warming the models with the bundled sample
+  [ok] uploaded the sample as meeting ...
+  queued / preprocessing / asr / diarization / sentiment / mom / completed
+  [ok] warm-up meeting completed
+  [ok] transcript words: 47; speakers: 1
+==> Building and starting the dashboard on http://127.0.0.1:3000
+  [ok] dashboard healthy (pid ...)
+==> Ready
+  dashboard : http://127.0.0.1:3000
+  API docs  : http://127.0.0.1:8010/docs
+  health    : http://127.0.0.1:8010/healthz
+```
+
+Leave the launcher window open; it keeps the processes alive and stops them on
+Ctrl+C.
+
+### 4. Confirm the system is ready
+
+In a second PowerShell window, from the repository root:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\check-demo.ps1
+```
+
+Expected output (exit code `0`):
+
+```
+Smart Audio Meeting Intelligence - readiness check
+  [PASS] API /healthz status=ok version=0.1.0
+  [PASS] API /api/v1/meta queue=inline
+  [PASS] API /readyz HTTP 200
+  [PASS] Dashboard HTTP 200
+  [PASS] Sample recording ...\frontend\public\samples\strategy-sync.wav
+
+All checks passed.
+```
+
+With the fallback configuration `/readyz` may print
+`[i] API /readyz not ready in local mode` instead; that line is informational and
+does not fail the check. The ports are **API 8010**, **dashboard 3000** and, only
+for the `redis` queue, **Redis 6379**.
+
+### 5. Check the task in the dashboard
+
+1. Open <http://127.0.0.1:3000>.
+2. Go to **Upload** and press **Use sample meeting** (or drop an `.mp3`, `.wav`
+   or `.m4a`; 500 MB limit).
+3. Watch the stage change from `queued` through `preprocessing`, `asr`,
+   `diarization`, `intent`, `sentiment`, `mom` to `completed`.
+4. Open the meeting. Check the synced audio player, the transcript with
+   timestamps, the speaker labels, per-segment intent and sentiment, the
+   talk-time chart, the sentiment timeline, and the decisions/action items.
+5. Open **Analytics** and use **Download Markdown** and **Download JSON**.
+6. Open **Meetings**, **Analytics** and **Settings** to confirm the other pages
+   load.
+
+The bundled sample is 9.9 s and produces 47 words in 5 segments, with one
+speaker; its decisions and action items are sparse, which is expected for a
+short clip. Upload a longer recording (a few minutes of real conversation) to
+see multiple speakers, decisions and owners. With the private environment files
+the run is also persisted to Supabase and diarization is enabled.
+
+### 6. Stop the system
+
+Press **Ctrl+C** in the launcher window — it stops the API, worker and dashboard.
+From another window you can also run:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\stop-demo.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\stop-demo.ps1 -Force
+```
+
+`-Force` stops whatever listens on 8010/3000 when no PID file exists. Logs and
+recorded PIDs are in `backend\logs\demo\` (gitignored).
+
+### 7. If the launcher stops
+
+The full table is in [Troubleshooting](#troubleshooting). The most common:
+
+| Message | Fix |
+| --- | --- |
+| `Python 3.14 was not found` | `winget install Python.Python.3.14`, then open a new terminal |
+| `Node.js 20+ was not found` | `winget install OpenJS.NodeJS.LTS`, then open a new terminal |
+| `FFmpeg is not on PATH` | `winget install Gyan.FFmpeg` or set `SAMCI_FFMPEG_DIR` |
+| `port 8010 is in use` | run `stop-demo.ps1 -Force`, or pass `-ApiPort`/`-WebPort` |
+| `API failed to start` | read `backend\logs\demo\api.err.log` (the tail is printed) |
+| `pip install failed` | check the first error; `-ForceSetup` rebuilds the venv |
+| Warm-up takes very long | first-run model downloads; wait, or use `-SkipWarm` |
+
+### 8. Launcher flags
+
+| Flag | Effect |
+| --- | --- |
+| `-SkipWarm` | skip the sample run and the model downloads |
+| `-NoBrowser` | do not open the browser |
+| `-NoFrontend` | start only the API |
+| `-ForceSetup` | recreate `backend\.venv` and reinstall Python dependencies |
+| `-ApiPort <port>` / `-WebPort <port>` | use different ports |
+
+### 9. What is not in the repository
+
+| Excluded | Why | Consequence |
+| --- | --- | --- |
+| `backend\.env`, `frontend\.env.local` | secrets | generated with demo fallbacks, or sent privately |
+| `model.safetensors` for intent `v1.1.0` (267 MB) | GitHub's 100 MB limit | the bundled TF-IDF model is used; restore the release asset for the hybrid model |
+| `backend\.venv`, `frontend\node_modules`, model caches | large, reproducible | installed or downloaded by the launcher |
+| `backend\data\` | runtime recordings | created by the warm-up and uploads |
+
+The private files and every credential are listed in
+[Configuration reference → credential sources](#credential-sources).
+
 ## How a recording flows
 
 ```
@@ -37,7 +252,10 @@ POST /api/meetings/analyze
 ```
 
 The API returns immediately with a `meeting_id`; the dashboard polls
-`/api/meetings/{id}/status` for stage and progress.
+`/api/meetings/{id}/status` for stage and progress. With
+`SAMCI_QUEUE_BACKEND=inline` (the supervisor configuration) the same eight stages
+run in a thread pool inside the API process; the stages, artifacts and results
+are identical.
 
 ## Requirements
 
@@ -46,7 +264,7 @@ The API returns immediately with a `meeting_id`; the dashboard polls
 | Python | 3.14 (the venv in `backend/.venv`) |
 | Node.js | 20+ (frontend uses Next.js 16.5) |
 | FFmpeg | 9.1 — `winget install Gyan.FFmpeg`; must be on `PATH` or set `SAMCI_FFMPEG_DIR` |
-| Redis | Memurai or `docker run -d -p 127.0.0.1:6379:6379 redis:7-alpine` |
+| Redis | optional — Memurai or `docker run -d -p 127.0.0.1:6379:6379 redis:7-alpine`; the submission quick start uses the inline queue |
 | Supabase project | free tier is enough: one Postgres DB + one private bucket |
 | Git | to clone/submit the project |
 
@@ -56,8 +274,9 @@ Port 8000 is left alone (WAMP's PHP server owns it on the original machine).
 ## Repository layout and model weights
 
 Public repository: **`Audio-Meeting-Intelligence-ML_AlchemistDigitalSolution`**.
-The hosted demo is built from [`deploy/`](deploy/README.md) (Hugging Face Space for
-the API, Vercel for the dashboard).
+The deployment recipe in [`deploy/`](deploy/README.md) targets a container host
+for the API and Vercel for the dashboard, but the project is not currently
+deployed anywhere public (see [Deployment status](#deployment-status)).
 
 Not everything can live in git. The split below is deliberate: the repository
 stays small enough to clone in seconds, and the one large checkpoint travels as a
@@ -79,7 +298,7 @@ release asset.
 | `backend/.cache/distilbert-base-uncased/` | 268 MB | re-downloaded from the Hugging Face Hub when training |
 | `backend/data/` (recordings and JSON artifacts) | 236 MB | produced at runtime, never committed |
 | `backend/.venv`, `frontend/node_modules`, `frontend/.next` | 1.8 GB / 491 MB / 52 MB | reinstalled by `pip` / `npm` |
-| `backend/.env`, `frontend/.env.local` | secrets | shared out of band (see [Submitting this project](#submitting-this-project-to-your-team)) |
+| `backend/.env`, `frontend/.env.local` | secrets | sent privately (see [runbook step 2](#2-put-the-two-private-files-in-place)) |
 | `backend/logs/`, caches, `.cloud-attachments/` | — | local only |
 
 Create the release asset once, on the machine that trained the model:
@@ -103,7 +322,7 @@ Without the checkpoint the API still starts on the TF-IDF fallback
 (`SAMCI_INTENT_BACKEND=tfidf_logreg`, `SAMCI_INTENT_MODEL_VERSION=v1.0.0`, the
 `.env.example` defaults), which scores macro F1 0.29 instead of 0.57.
 
-## Setup
+## Manual setup (development)
 
 ### 1. Supabase
 
@@ -171,7 +390,7 @@ npm install
 cp .env.example .env.local      # NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8010
 ```
 
-## Running the stack
+## Manual run (four processes)
 
 Four processes. Open one terminal per process:
 
@@ -197,46 +416,6 @@ Open <http://127.0.0.1:3000>. API docs: <http://127.0.0.1:8010/docs>.
 Use `npm run build && npm run start`, not `npm run dev`: with `next dev` on a
 cold compile the streamed Suspense boundary can leave the dashboard shell empty
 until a reload. The production build has no such stall.
-
-## Submitting this project to your team
-
-Three things have to travel with the code. Nothing else is required.
-
-### 1. The two environment files (never commit them)
-
-| File | From | Contains |
-| --- | --- | --- |
-| `backend/.env` | `backend/.env.example` | Supabase DSN, URL, `service_role` key, Redis URL, ASR settings |
-| `frontend/.env.local` | `frontend/.env.example` | `NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8010` |
-
-Both are already in `.gitignore`. Send them through a password manager or a
-private channel — not in the repository, not in chat.
-
-### 2. The credential list
-
-Share the **names** in the README and the **values** out of band:
-
-| Variable | Where to get it | Secret? |
-| --- | --- | --- |
-| `SAMCI_DATABASE_URL` | Supabase → Settings → Database → connection string (pooler, :6543) | yes |
-| `SAMCI_SUPABASE_URL` | Supabase → Settings → API → Project URL | no |
-| `SAMCI_SUPABASE_SERVICE_ROLE_KEY` | Supabase → Settings → API → `service_role` | **yes** |
-| `SAMCI_REDIS_URL` | local Redis (`redis://127.0.0.1:6379/0`) | no |
-| `NEXT_PUBLIC_API_BASE_URL` | your API origin, no trailing slash | no |
-| `SAMCI_HF_TOKEN` | set — enables pyannote diarization, see below | **yes** |
-| `SAMCI_API_KEY` | optional — set it to require a key on every API call | **yes** |
-
-There is no Supabase "anon" key in play: the browser never talks to Supabase,
-only to this API, and `NEXT_PUBLIC_*` values are the only ones exposed.
-
-### 3. A five-line message to the team
-
-> Clone the repo, then:
-> 1. `cd backend && py -3.14 -m venv .venv && ./.venv/Scripts/python.exe -m pip install -r requirements-dev.txt`
-> 2. drop in the `backend/.env` I sent you, run `./.venv/Scripts/python.exe scripts/init_supabase.py`
-> 3. `cd frontend && npm install && cp .env.example .env.local`
-> 4. start Redis, the API on 8010, `python -m app.workers.worker`, then `npm run build && npm run start`
-> 5. open http://127.0.0.1:3000, upload an `.mp3/.wav/.m4a`
 
 ## Verify the installation
 
@@ -275,10 +454,10 @@ Every requirement of the brief, where it lives, and how it was checked.
 | # | Requirement | Where | Status |
 | --- | --- | --- | --- |
 | 13 | ML pipeline architecture diagram | [System specification → Architecture](#architecture) | Present |
-| 14 | Model evaluation metrics (intent precision/recall/F1) and ASR runtime benchmarks | [Model evaluation](#model-evaluation--intent-classifier), [Measured runtime](#measured-runtime-asr-benchmark) | Present, measured on this machine |
+| 14 | Model evaluation metrics (intent precision/recall/F1) and ASR runtime benchmarks | [Model evaluation](#model-evaluation-intent-classifier), [Measured runtime](#measured-runtime-asr-benchmark) | Present, measured on this machine |
 | 15 | Supabase SQL schema | [Supabase SQL schema](#supabase-sql-schema) | Present, generated from `app/repositories/schema.py` |
 | 16 | Live deployment link (HuggingFace Spaces / Render / Vercel) | [Deployment status](#deployment-status) | **Not met** — the engine is deployed locally only, no public URL |
-| 17 | `.env.example` setup instructions | [Setup](#setup), `backend/.env.example`, `frontend/.env.example` | Present |
+| 17 | `.env.example` setup instructions | [Manual setup](#manual-setup-development), `backend/.env.example`, `frontend/.env.example` | Present |
 
 ## System specification
 
@@ -378,7 +557,7 @@ recording 89 words. **Word error rate is not reported**: the sample recordings
 have no reference transcript, so ASR quality was checked by reading the output,
 not by a WER benchmark.
 
-### Model evaluation — intent classifier
+### Model evaluation: intent classifier
 
 Two protocols, both measured after the decision-cue promotion described above.
 
@@ -554,6 +733,25 @@ values that change behaviour most:
 | `SAMCI_API_KEY` | empty | when set, every API call must send it |
 | `SAMCI_MAX_UPLOAD_MB` | `500` | upload size limit |
 
+### Credential sources
+
+Only needed if you are regenerating the environment files instead of using the
+ones sent with the submission. The browser never talks to Supabase, only to this
+API; `NEXT_PUBLIC_*` values are the only ones exposed to it.
+
+| Variable | Where it comes from | Secret? |
+| --- | --- | --- |
+| `SAMCI_DATABASE_URL` | Supabase → Settings → Database → connection string (transaction pooler, :6543) | yes |
+| `SAMCI_SUPABASE_URL` | Supabase → Settings → API → Project URL | no |
+| `SAMCI_SUPABASE_SERVICE_ROLE_KEY` | Supabase → Settings → API → `service_role` | **yes** |
+| `SAMCI_REDIS_URL` | local Redis (`redis://127.0.0.1:6379/0`); unused with the inline queue | no |
+| `SAMCI_HF_TOKEN` | Hugging Face → Settings → Access Tokens (read token); accept the three pyannote model terms | **yes** |
+| `SAMCI_API_KEY` | any value you choose; when set, every API call must send it | **yes** |
+| `NEXT_PUBLIC_API_BASE_URL` | the API origin, no trailing slash (default `http://127.0.0.1:8010`) | no |
+
+Rotate the Supabase service-role key and the Hugging Face token after the review
+if the private files were shared widely.
+
 ## Speaker attribution (diarization)
 
 Enabled and verified on this machine: `SAMCI_DIARIZATION_BACKEND=pyannote` with a
@@ -644,6 +842,12 @@ Without the token the pipeline still completes; the diarization stage reports
 
 | Symptom | Cause / fix |
 | --- | --- |
+| `Python 3.14 was not found` | Install it with `winget install Python.Python.3.14` and open a new terminal so `py` is on `PATH`. |
+| `Node.js 20+ was not found` | Install it with `winget install OpenJS.NodeJS.LTS` and open a new terminal. |
+| `FFmpeg is not on PATH` | `winget install Gyan.FFmpeg`, or set `SAMCI_FFMPEG_DIR` to the folder containing `ffmpeg.exe`. The launcher warns but continues. |
+| `pip install failed` | Scroll to the first error. `-ForceSetup` recreates `backend\.venv` and reinstalls both requirements files. |
+| `npm run build failed` | Read the first error above; run `npm install` in `frontend\` and retry. |
+| `the worker exited immediately` | Only used with `SAMCI_QUEUE_BACKEND=redis`; Redis is not running at `SAMCI_REDIS_URL`. The inline queue needs no worker. |
 | `Port 8010 is already in use` | Another API instance is running. Find it with `netstat -ano \| grep 8010`, then stop that PID. |
 | Dashboard says "Backend unreachable" | API not running, or `NEXT_PUBLIC_API_BASE_URL` wrong. Changing it needs a frontend rebuild. |
 | Meeting stuck at `queued` | No worker on `samci:pipeline`. Start `python -m app.workers.worker`; `preflight.py` reports the listening count. |
