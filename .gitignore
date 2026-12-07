@@ -1,0 +1,72 @@
+# --- Secrets / local configuration ----------------------------------------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# --- Python --------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+backend/install.log
+
+# --- Node / Next.js ------------------------------------------------------
+node_modules/
+.next/
+out/
+build/
+dist/
+*.tsbuildinfo
+npm-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# --- Local data store: originals + processed audio (never committed) -----
+backend/data/
+
+# --- ML models and audio artifacts (never committed) ---------------------
+backend/app/ml/models/
+backend/app/ml/artifacts/
+models_cache/
+*.onnx
+*.pt
+*.bin
+*.safetensors
+*.wav
+*.mp3
+*.m4a
+!sample_data/**
+!frontend/public/samples/*.wav
+
+# --- Intent checkpoint (267 MB): shipped as a GitHub Release asset -------
+# The small TF-IDF half, metadata and evaluation reports stay in git; the
+# fine-tuned weights are restored with backend/scripts/fetch_intent_model.py.
+# See deploy/README.md. Windows Smart App Control aside, GitHub rejects any
+# single file over 100 MB, so this cannot be a normal commit.
+backend/artifacts/intent/*/transformer/model.safetensors
+backend/artifacts/intent/*/transformer/pytorch_model.bin
+
+# --- Model caches (downloaded from the Hub on demand) ---------------------
+backend/.cache/
+.cache/huggingface/
+
+# --- Workspace tooling ---------------------------------------------------
+.cloud-attachments/
+
+# --- Operational leftovers ----------------------------------------------
+logs/
+*.log
+tmp/
+temp/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

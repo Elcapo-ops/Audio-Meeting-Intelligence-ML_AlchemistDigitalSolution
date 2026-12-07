@@ -1,0 +1,35 @@
+# ML / audio stack - NOT installed in M0 (foundation).
+#
+# This file documents the verified dependency set for the inference modules.
+# Install it only when working on the ASR / diarization / NLP modules:
+#   python -m pip install -r requirements-ml.txt
+#
+# Verified resolving on CPython 3.14 / Windows (cp314 win_amd64 wheels):
+torch==2.15.0
+torchaudio==2.11.1
+torchcodec==1.0.0
+faster-whisper==1.2.1
+ctranslate2==4.9.1
+pyannote.audio==4.1.1
+# pyannote imports pandas; pandas 3.1.x wheels are blocked here by Windows Smart
+# App Control ("An Application Control policy has blocked this file" on
+# pandas/_libs/tslibs/conversion), while 3.0.6 loads. Pin it until 3.1.x is
+# allowed; building from source requires MSVC Build Tools (not installed).
+pandas==3.0.6
+# librosa/soundfile are runtime deps now (audio ingestion, M1) - see requirements.txt
+# transformers 5.x cannot be used on this machine: it hard-imports `kernels`,
+# whose Rust extension (_rust.pyd) is blocked by Windows Smart App Control
+# ("An Application Control policy has blocked this file"). 4.57.6 is the newest
+# line without that dependency and works with torch 2.15.0+cpu.
+transformers==4.57.6
+tokenizers==0.22.2
+
+# Resolved at install time in the module that introduces them:
+#   sentence-transformers   (utterance embeddings, M4)
+#   scikit-learn            (statement classifier, M4)
+#   spacy                   (owner NER, M4)
+#   dateparser              (deadline parsing, M4)
+#
+# External requirements (not pip-installable):
+#   FFmpeg shared build on PATH (needed by PyAV/torchcodec, not just the CLI)
+#   HF_TOKEN with the pyannote diarization model terms accepted

@@ -1,0 +1,40 @@
+# Runtime dependencies - foundation (M0) + audio ingestion (M1) + ASR (M2).
+# Versions are the exact set installed and verified on CPython 3.14 / Windows.
+# Install with: python -m pip install -r requirements.txt
+fastapi==0.165.0
+uvicorn==0.55.0
+pydantic==2.14.4
+pydantic-settings==2.16.3
+python-multipart==0.0.34
+structlog==26.1.0
+redis==8.2.0
+rq==3.0.1
+httpx==0.29.0
+psycopg[binary]==3.2.12
+psycopg_pool==3.2.6
+
+# Audio preprocessing (M1): decoding is done by FFmpeg, analysis by Librosa.
+numpy==2.5.5
+librosa==1.0.1
+soundfile==0.14.0
+
+# Intent classification (TF-IDF + logistic regression). Pinned to the version
+# verified in backend/.venv; joblib comes with scikit-learn.
+scikit-learn==1.9.1
+
+# Sentiment stage. The pipeline runs cardiffnlp/twitter-roberta-base-sentiment-
+# latest on CPU through transformers + torch; without them the stage is skipped
+# with a warning and the dashboard shows no sentiment timeline.
+# transformers 5.x cannot be installed on this machine: it hard-imports
+# `kernels`, whose Rust extension (_rust.pyd) is blocked by Windows Smart App
+# Control ("An Application Control policy has blocked this file"). 4.57.6 is the
+# newest line without that dependency.
+torch==2.15.0
+transformers==4.57.6
+
+# Faster-Whisper (M2). CTranslate2 wants CUDA 12 cuBLAS/cuDNN DLLs for GPU
+# inference; on Windows without them the transcriber falls back to CPU int8.
+# PyAV 19 removed the ``metadata_errors`` keyword that Faster-Whisper 1.2.1
+# passes to av.open, so audio is always passed as a SoundFile array instead
+# of a file path (see app/ml/asr.py).
+faster-whisper==1.2.1

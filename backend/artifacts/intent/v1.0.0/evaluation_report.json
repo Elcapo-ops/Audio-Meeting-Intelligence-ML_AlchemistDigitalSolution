@@ -1,0 +1,366 @@
+{
+  "sample_count": 95,
+  "labels": [
+    "ACTION_ITEM",
+    "KEY_DECISION",
+    "QUESTION_BLOCKER",
+    "GENERAL_DISCUSSION"
+  ],
+  "accuracy": 0.7895,
+  "per_class": {
+    "ACTION_ITEM": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "support": 5
+    },
+    "KEY_DECISION": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "support": 4
+    },
+    "QUESTION_BLOCKER": {
+      "precision": 0.3333,
+      "recall": 0.25,
+      "f1": 0.2857,
+      "support": 8
+    },
+    "GENERAL_DISCUSSION": {
+      "precision": 0.8295,
+      "recall": 0.9359,
+      "f1": 0.8795,
+      "support": 78
+    }
+  },
+  "macro_avg": {
+    "precision": 0.2907,
+    "recall": 0.2965,
+    "f1": 0.2913,
+    "support": 95
+  },
+  "weighted_avg": {
+    "precision": 0.7092,
+    "recall": 0.7895,
+    "f1": 0.7462,
+    "support": 95
+  },
+  "confusion_matrix": {
+    "labels": [
+      "ACTION_ITEM",
+      "KEY_DECISION",
+      "QUESTION_BLOCKER",
+      "GENERAL_DISCUSSION"
+    ],
+    "rows": "actual",
+    "columns": "predicted",
+    "matrix": [
+      [
+        0,
+        0,
+        0,
+        5
+      ],
+      [
+        0,
+        0,
+        0,
+        4
+      ],
+      [
+        0,
+        0,
+        2,
+        6
+      ],
+      [
+        1,
+        0,
+        4,
+        73
+      ]
+    ]
+  },
+  "classification_report": {
+    "ACTION_ITEM": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1-score": 0.0,
+      "support": 5.0
+    },
+    "KEY_DECISION": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1-score": 0.0,
+      "support": 4.0
+    },
+    "QUESTION_BLOCKER": {
+      "precision": 0.3333333333333333,
+      "recall": 0.25,
+      "f1-score": 0.2857142857142857,
+      "support": 8.0
+    },
+    "GENERAL_DISCUSSION": {
+      "precision": 0.8295454545454546,
+      "recall": 0.9358974358974359,
+      "f1-score": 0.8795180722891566,
+      "support": 78.0
+    },
+    "macro avg": {
+      "precision": 0.29071969696969696,
+      "recall": 0.296474358974359,
+      "f1-score": 0.29130808950086057,
+      "support": 95.0
+    },
+    "weighted avg": {
+      "precision": 0.709170653907496,
+      "recall": 0.7894736842105263,
+      "f1-score": 0.7461907781501947,
+      "support": 95.0
+    }
+  },
+  "validation": {
+    "sample_count": 95,
+    "labels": [
+      "ACTION_ITEM",
+      "KEY_DECISION",
+      "QUESTION_BLOCKER",
+      "GENERAL_DISCUSSION"
+    ],
+    "accuracy": 0.8,
+    "per_class": {
+      "ACTION_ITEM": {
+        "precision": 0.5,
+        "recall": 0.125,
+        "f1": 0.2,
+        "support": 8
+      },
+      "KEY_DECISION": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 2
+      },
+      "QUESTION_BLOCKER": {
+        "precision": 0.8,
+        "recall": 0.5333,
+        "f1": 0.64,
+        "support": 15
+      },
+      "GENERAL_DISCUSSION": {
+        "precision": 0.8072,
+        "recall": 0.9571,
+        "f1": 0.8758,
+        "support": 70
+      }
+    },
+    "macro_avg": {
+      "precision": 0.5268,
+      "recall": 0.4039,
+      "f1": 0.429,
+      "support": 95
+    },
+    "weighted_avg": {
+      "precision": 0.7632,
+      "recall": 0.8,
+      "f1": 0.7632,
+      "support": 95
+    },
+    "confusion_matrix": {
+      "labels": [
+        "ACTION_ITEM",
+        "KEY_DECISION",
+        "QUESTION_BLOCKER",
+        "GENERAL_DISCUSSION"
+      ],
+      "rows": "actual",
+      "columns": "predicted",
+      "matrix": [
+        [
+          1,
+          0,
+          0,
+          7
+        ],
+        [
+          0,
+          0,
+          0,
+          2
+        ],
+        [
+          0,
+          0,
+          8,
+          7
+        ],
+        [
+          1,
+          0,
+          2,
+          67
+        ]
+      ]
+    },
+    "classification_report": {
+      "ACTION_ITEM": {
+        "precision": 0.5,
+        "recall": 0.125,
+        "f1-score": 0.2,
+        "support": 8.0
+      },
+      "KEY_DECISION": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1-score": 0.0,
+        "support": 2.0
+      },
+      "QUESTION_BLOCKER": {
+        "precision": 0.8,
+        "recall": 0.5333333333333333,
+        "f1-score": 0.64,
+        "support": 15.0
+      },
+      "GENERAL_DISCUSSION": {
+        "precision": 0.8072289156626506,
+        "recall": 0.9571428571428572,
+        "f1-score": 0.8758169934640523,
+        "support": 70.0
+      },
+      "macro avg": {
+        "precision": 0.5268072289156627,
+        "recall": 0.4038690476190476,
+        "f1-score": 0.4289542483660131,
+        "support": 95.0
+      },
+      "weighted avg": {
+        "precision": 0.7632213062777425,
+        "recall": 0.8,
+        "f1-score": 0.7632335741314069,
+        "support": 95.0
+      }
+    }
+  },
+  "test": {
+    "sample_count": 95,
+    "labels": [
+      "ACTION_ITEM",
+      "KEY_DECISION",
+      "QUESTION_BLOCKER",
+      "GENERAL_DISCUSSION"
+    ],
+    "accuracy": 0.7895,
+    "per_class": {
+      "ACTION_ITEM": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 5
+      },
+      "KEY_DECISION": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 4
+      },
+      "QUESTION_BLOCKER": {
+        "precision": 0.3333,
+        "recall": 0.25,
+        "f1": 0.2857,
+        "support": 8
+      },
+      "GENERAL_DISCUSSION": {
+        "precision": 0.8295,
+        "recall": 0.9359,
+        "f1": 0.8795,
+        "support": 78
+      }
+    },
+    "macro_avg": {
+      "precision": 0.2907,
+      "recall": 0.2965,
+      "f1": 0.2913,
+      "support": 95
+    },
+    "weighted_avg": {
+      "precision": 0.7092,
+      "recall": 0.7895,
+      "f1": 0.7462,
+      "support": 95
+    },
+    "confusion_matrix": {
+      "labels": [
+        "ACTION_ITEM",
+        "KEY_DECISION",
+        "QUESTION_BLOCKER",
+        "GENERAL_DISCUSSION"
+      ],
+      "rows": "actual",
+      "columns": "predicted",
+      "matrix": [
+        [
+          0,
+          0,
+          0,
+          5
+        ],
+        [
+          0,
+          0,
+          0,
+          4
+        ],
+        [
+          0,
+          0,
+          2,
+          6
+        ],
+        [
+          1,
+          0,
+          4,
+          73
+        ]
+      ]
+    },
+    "classification_report": {
+      "ACTION_ITEM": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1-score": 0.0,
+        "support": 5.0
+      },
+      "KEY_DECISION": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1-score": 0.0,
+        "support": 4.0
+      },
+      "QUESTION_BLOCKER": {
+        "precision": 0.3333333333333333,
+        "recall": 0.25,
+        "f1-score": 0.2857142857142857,
+        "support": 8.0
+      },
+      "GENERAL_DISCUSSION": {
+        "precision": 0.8295454545454546,
+        "recall": 0.9358974358974359,
+        "f1-score": 0.8795180722891566,
+        "support": 78.0
+      },
+      "macro avg": {
+        "precision": 0.29071969696969696,
+        "recall": 0.296474358974359,
+        "f1-score": 0.29130808950086057,
+        "support": 95.0
+      },
+      "weighted avg": {
+        "precision": 0.709170653907496,
+        "recall": 0.7894736842105263,
+        "f1-score": 0.7461907781501947,
+        "support": 95.0
+      }
+    }
+  }
+}
