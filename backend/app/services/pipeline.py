@@ -27,11 +27,13 @@ from __future__ import annotations
 import time
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 import structlog
 
 from app.core.config import Settings
+from app.core.errors import ConfigurationError
 from app.domain.alignment import AlignedTranscript
 from app.domain.meeting import (
     STAGE_PROGRESS,
@@ -50,7 +52,12 @@ from app.repositories.meetings import MeetingRepository, resolve_meeting_reposit
 from app.repositories.minutes import MinutesPersistenceError, resolve_minutes_repository
 from app.repositories.transcripts import LocalTranscriptRepository, TranscriptRepository
 from app.services.alignment import AlignmentService
-from app.services.diarization import DiarizationResult, Diarizer, resolve_diarizer
+from app.services.diarization import (
+    DiarizationResult,
+    Diarizer,
+    UnconfiguredDiarizer,
+    resolve_diarizer,
+)
 from app.services.ingestion import AudioIngestionService
 from app.services.intent import IntentModelNotAvailableError, IntentService
 from app.services.mom import MomGenerationError, MomService
@@ -136,12 +143,22 @@ class MeetingPipeline:
         summarizer: Any | None = None,
     ) -> MeetingPipeline:
         """Build the production pipeline (models load lazily on first use)."""
+        try:
+            diarizer = resolve_diarizer(settings)
+        except ConfigurationError as exc:
+            # Speaker attribution is an enrichment, not a prerequisite: a missing
+            # token must not stop a meeting from being transcribed and summarised.
+            _log.warning(
+                "pipeline.diarization_unconfigured",
+                error=f"{type(exc).__name__}: {exc}",
+            )
+            diarizer = UnconfiguredDiarizer()
         return cls(
             settings=settings,
             repository=repository or resolve_meeting_repository(settings),
             ingestion=AudioIngestionService(settings),
             transcription=TranscriptionService(settings),
-            diarizer=resolve_diarizer(settings),
+            diarizer=diarizer,
             alignment=AlignmentService(
                 repository=LocalAlignmentRepository(settings.recordings_dir)
             ),
@@ -234,7 +251,7 @@ class MeetingPipeline:
             STAGE_PROGRESS[ProcessingStage.DIARIZATION],
         )
         started = time.perf_counter()
-        diarization: DiarizationResult = self._diarizer.diarize(audio_path)
+        diarization: DiarizationResult = self._diarize(audio_path)
         timings["diarization"] = self._elapsed(started)
         warnings.extend(diarization.warnings)
 
@@ -365,6 +382,29 @@ class MeetingPipeline:
         )
 
     # -- helpers -----------------------------------------------------------
+
+    def _diarize(self, audio_path: Path) -> DiarizationResult:
+        """Run diarization, degrading to an unlabelled transcript on failure.
+
+        The model is gated and downloaded on first use, so a load can fail for
+        reasons outside the application's control (missing token, unaccepted
+        terms, unavailable Hub, broken native library). Speaker labels are a
+        bonus: the meeting continues with every segment unassigned and the
+        reason recorded as a warning.
+        """
+        try:
+            return self._diarizer.diarize(audio_path)
+        except Exception as exc:  # noqa: BLE001 - diarization is optional enrichment
+            message = (
+                "Speaker attribution was skipped because diarization failed "
+                f"({type(exc).__name__}: {exc})."
+            )
+            _log.warning("pipeline.diarization_unavailable", error=message)
+            return DiarizationResult(
+                intervals=(),
+                backend=getattr(self._diarizer, "backend", "unknown"),
+                warnings=(message,),
+            )
 
     def _transcribe(
         self, record: MeetingRecord

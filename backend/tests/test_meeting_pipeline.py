@@ -13,6 +13,7 @@ from typing import Any
 
 import pytest
 from app.core.config import Settings
+from app.core.errors import ConfigurationError
 from app.domain.intent import (
     IntentAnnotatedSegment,
     IntentClassification,
@@ -360,6 +361,22 @@ def test_sentiment_unavailability_does_not_fail_the_meeting(tmp_path: Path) -> N
     analysis = env.analysis.get("m1")
     assert analysis is not None
     assert analysis["segments"][0]["sentiment"] is None
+
+
+def test_diarization_failure_does_not_fail_the_meeting(env: PipelineEnv) -> None:
+    def explode(audio_path: Path) -> DiarizationResult:
+        raise ConfigurationError("pyannote model terms were not accepted")
+
+    env.diarizer.diarize = explode
+
+    record = env.pipeline.run("m1")
+
+    assert record.status is MeetingStatus.COMPLETED
+    assert record.metrics["diarization"]["interval_count"] == 0
+    assert any("diarization failed" in warning for warning in record.warnings)
+    analysis = env.analysis.get("m1")
+    assert analysis is not None
+    assert analysis["segments"][0]["speaker_id"] is None
 
 
 def test_missing_meeting_raises(env: PipelineEnv) -> None:
