@@ -111,7 +111,7 @@ cd backend
 
 Upload `intent-v1.1.0-model.tar.gz` to **Releases → Draft a new release → Attach
 binaries**, then use the resulting
-`https://github.com/<org>/<repo>/releases/download/<tag>/intent-v1.1.0-model.tar.gz`
+`https://github.com/<your-user>/Audio-Meeting-Intelligence-ML_AlchemistDigitalSolution/releases/download/<tag>/intent-v1.1.0-model.tar.gz`
 as `INTENT_MODEL_URL`. Reviewers who clone the repo run:
 
 ```bash

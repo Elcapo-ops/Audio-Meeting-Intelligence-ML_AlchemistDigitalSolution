@@ -55,6 +55,10 @@ Port 8000 is left alone (WAMP's PHP server owns it on the original machine).
 
 ## Repository layout and model weights
 
+Public repository: **`Audio-Meeting-Intelligence-ML_AlchemistDigitalSolution`**.
+The hosted demo is built from [`deploy/`](deploy/README.md) (Hugging Face Space for
+the API, Vercel for the dashboard).
+
 Not everything can live in git. The split below is deliberate: the repository
 stays small enough to clone in seconds, and the one large checkpoint travels as a
 release asset.
